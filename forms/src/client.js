@@ -94,6 +94,20 @@
       var el = els[i];
       var type = (el.type || '').toLowerCase();
       if (!el.name || el.disabled) continue;
+      // An eForm calculator keeps each result (a price, a total) in a hidden
+      // input. Send the results it shows, under their titles. Its conditions
+      // hide the ones that do not apply (the other option's price) with
+      // .iptUIFCHidden; a result on another page of the form still counts.
+      if (type === 'hidden' && /ipt_uif_mathematical_input/.test(el.className)) {
+        var box = el.closest('.ipt_fsqm_container_mathematical');
+        var title = box && box.querySelector('.ipt_uif_question_title');
+        var result = String(el.value || '').trim();
+        if (box && !box.closest('.iptUIFCHidden') && title && result && at[el.name] == null) {
+          at[el.name] = out.length;
+          out.push({ label: clean(title.textContent).slice(0, 200), value: result.slice(0, 5000), type: 'calculated' });
+        }
+        continue;
+      }
       if (/^(hidden|submit|button|reset|password|file|image)$/.test(type)) continue;
       if (/recaptcha|turnstile|nonce|^_tenx|^et_pb_contactform_submit|^et_pb_contact_captcha/i.test(el.name)) continue;
       if (el.closest('.elementor-field-type-honeypot, .tenx-hp')) continue;
@@ -235,10 +249,17 @@
     s.status.className = 'tenx-status ' + (ok ? 'is-ok' : 'is-error');
   }
 
-  // The form's own name (Elementor names its forms), else the title of the
-  // block it sits in (Divi), else the page's main heading.
+  // eForm's name for the form, which its wrapper carries in data-fsqmga. The
+  // headings inside an eForm form are its section titles, not its name.
+  function eformName(form) {
+    var wrap = form.closest('.ipt_fsqm_form');
+    try { return (JSON.parse(wrap.getAttribute('data-fsqmga')) || {}).name || ''; } catch (e) { return ''; }
+  }
+
+  // The form's own name (Elementor and eForm name their forms), else the
+  // title of the block it sits in (Divi), else the page's main heading.
   function formName(form) {
-    var named = form.getAttribute('name') || form.getAttribute('aria-label');
+    var named = form.getAttribute('name') || form.getAttribute('aria-label') || eformName(form);
     if (!named) {
       var box = form.closest('.et_pb_contact_form_container, .ipt_fsqm_main_wrap, .elementor-widget');
       var title = box && box.querySelector('.et_pb_contact_main_title, .ipt_fsqm_form_name, h1, h2, h3');

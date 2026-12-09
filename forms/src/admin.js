@@ -17,7 +17,7 @@
 // SHA-256 is stored, as is the code's. Sessions last twelve hours.
 
 import { SITES } from './sites.js';
-import { reprice } from './pricing.js';
+import { reprice, priceOf } from './pricing.js';
 import { originOf } from './handler.js';
 
 const RESEND = 'https://api.resend.com/emails';
@@ -75,11 +75,11 @@ export function cleanFields(list) {
   })).filter((f) => f.label && f.value);
 }
 
-function booking(row) {
+function booking(row, key) {
   let fields = [];
   try { fields = JSON.parse(row.fields); } catch { /* keep empty */ }
   return {
-    id: row.id, form: row.form, page: row.page, live: !!row.live, email: row.email, fields,
+    id: row.id, form: row.form, page: row.page, live: !!row.live, email: row.email, fields, price: priceOf(key, row.form, fields),
     delivery: row.delivery, created_at: row.created_at, updated_at: row.updated_at || null, updated_by: row.updated_by || null,
   };
 }
@@ -160,7 +160,7 @@ async function list(env, key, url, origin) {
     `SELECT id, form, page, live, email, fields, delivery, created_at, updated_at, updated_by FROM submissions
      WHERE site = ? AND live = ? AND deleted_at IS NULL ORDER BY created_at DESC, id DESC LIMIT 500`,
   ).bind(key, live).all();
-  return reply({ ok: true, bookings: results.map(booking) }, 200, origin);
+  return reply({ ok: true, bookings: results.map((r) => booking(r, key)) }, 200, origin);
 }
 
 async function find(env, key, id) {
@@ -189,7 +189,7 @@ async function logChange(env, id, action, by, before, after) {
 async function one(request, env, key, id, who, origin) {
   const row = await find(env, key, id);
   if (!row) return reply({ ok: false, message: 'That booking is not here. It may have been deleted.' }, 404, origin);
-  const before = booking(row);
+  const before = booking(row, key);
 
   if (request.method === 'GET') return reply({ ok: true, booking: before, changes: await changes(env, id) }, 200, origin);
 
@@ -213,7 +213,7 @@ async function one(request, env, key, id, who, origin) {
   await env.DB.prepare('UPDATE submissions SET fields = ?, email = ?, updated_at = ?, updated_by = ? WHERE id = ?')
     .bind(JSON.stringify(priced.fields), visitor, now(), who.email, id).run();
   await logChange(env, id, 'edited', who.email, before.fields, priced.fields);
-  return reply({ ok: true, booking: booking(await find(env, key, id)), changes: await changes(env, id), repriced: priced.repriced }, 200, origin);
+  return reply({ ok: true, booking: booking(await find(env, key, id), key), changes: await changes(env, id), repriced: priced.repriced }, 200, origin);
 }
 
 export async function admin(request, env, key, rest, { fetchImpl }) {

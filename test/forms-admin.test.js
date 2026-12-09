@@ -192,6 +192,29 @@ test('a booking saved with no price lines gets them; one that cannot be priced i
   assert.equal((await res.json()).repriced, false);
 });
 
+test('each booking comes with its price: the saved lines, else the price the form would give', async () => {
+  const { db, call, signIn } = setup();
+  const saved = seed(db);
+  const bare = seed(db, { fields: BOOKING.filter((f) => f.type !== 'calculated').map((f) => (f.label === 'Check Out Date' ? { ...f, value: '2027-01-16' } : f)) });
+  const none = seed(db, { form: 'Contact', fields: [{ label: 'Message', value: 'Hi', type: 'textarea' }] });
+  const token = await signIn();
+  const list = (await (await call('bookings', { token })).json()).bookings;
+  const by = (id) => list.find((b) => b.id === id).price;
+  assert.deepEqual(by(saved), { saved: true, lines: [{ label: 'Total Cost', value: '71.25' }, { label: 'Total', value: '71.25' }] });
+  assert.deepEqual(by(bare), { saved: false, lines: [{ label: 'Total Cost', value: '99.75' }, { label: '30% Discount', value: '29.93' }, { label: 'Total', value: '69.82' }] });
+  assert.equal(by(none), null);
+});
+
+test('prices typed by hand are saved as they are', async () => {
+  const { db, call, signIn } = setup();
+  const id = seed(db);
+  const token = await signIn();
+  const fields = BOOKING.map((f) => (f.label === 'Total Cost' ? { ...f, value: '60.00' } : f.label === 'Total' ? { ...f, value: '60.00' } : f));
+  const out = await (await call(`bookings/${id}`, { method: 'PATCH', token, body: { fields } })).json();
+  assert.equal(out.repriced, false);
+  assert.deepEqual(out.booking.price.lines.map((l) => l.value), ['60.00', '60.00']);
+});
+
 test('dates that cannot be priced are refused, and nothing changes', async () => {
   const { db, call, signIn } = setup();
   const id = seed(db);

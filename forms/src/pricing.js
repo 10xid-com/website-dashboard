@@ -116,3 +116,20 @@ export function reprice(siteKey, form, before, after) {
   }
   return { fields: [...kept.slice(0, pos), ...lines, ...kept.slice(pos)], repriced: true };
 }
+
+// The price to show for a booking: the lines saved on it, or, for one sent
+// before the forms script passed the price on, the price the form would have
+// shown (not saved until the booking is). → { saved, lines: [{ label, value }] } or null
+export function priceOf(siteKey, form, fields) {
+  const rule = (PRICING[siteKey] || {})[form];
+  const labels = rule ? allLabels(rule) : new Set();
+  const saved = fields.filter((f) => f.type === 'calculated' || labels.has(f.label));
+  if (saved.length) return { saved: true, lines: saved.map((f) => ({ label: f.label, value: f.value })) };
+  if (!rule) return null;
+  const q = quote(rule, fields);
+  if (q.error) return null;
+  const lines = [{ label: q.labels.cost, value: q.cost }];
+  if (q.discount != null) lines.push({ label: q.labels.discount, value: q.discount });
+  lines.push({ label: q.labels.total, value: q.total });
+  return { saved: false, lines };
+}

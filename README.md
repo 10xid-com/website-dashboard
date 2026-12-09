@@ -328,7 +328,7 @@ The Worker (`forms/src/handler.js`) accepts a form only from that site's own hos
 | --- | --- |
 | From | `<Site name> website <noreply@brandingcentres.com>`: the shared sending domain, never the client's own |
 | Reply-To | the visitor, so the client's reply reaches them |
-| To | from the live hostnames, the client's address in `forms/src/sites.js`; from staging, `STAGING_TO`, with `[Staging]` in the subject |
+| To | from the live hostnames, the client's address in `forms/src/sites.js`; from staging, the site's `stagingTo` in `forms/src/sites.js` if it has one, else `STAGING_TO`, with `[Staging]` in the subject |
 
 **Adding a site:** create a Turnstile widget for its live and staging hostnames (Cloudflare → Turnstile). Add the site to `forms/src/sites.js` with the widget's sitekey, then add its secret and deploy:
 

@@ -118,11 +118,17 @@ test('a live submission is checked with Turnstile, saved, and sent to the client
   assert.deepEqual(env.DB.runs[1].args, ['sent', 'em_1', null, 7]);
 });
 
-test('a staging submission goes to STAGING_TO, never the client', async () => {
-  const { fetchImpl, calls } = fakeFetch({ turnstile: { success: true, hostname: turnstileHost(STAGING) } });
-  const res = await createHandler(CLIENT, { fetchImpl })(post(STAGING, { form: 'Contact', fields: FIELDS, token: 'tok' }), ENV());
-  assert.equal(res.status, 200);
-  assert.deepEqual(calls.resend[0].body.to, ['team@example.com']);
+test('a staging submission goes to the site’s stagingTo, else STAGING_TO, never the client', async () => {
+  const send = async () => {
+    const { fetchImpl, calls } = fakeFetch({ turnstile: { success: true, hostname: turnstileHost(STAGING) } });
+    const res = await createHandler(CLIENT, { fetchImpl })(post(STAGING, { form: 'Contact', fields: FIELDS, token: 'tok' }), ENV());
+    assert.equal(res.status, 200);
+    return calls.resend[0].body.to;
+  };
+  assert.deepEqual(await send(), SITE.stagingTo);
+  const kept = SITE.stagingTo;
+  delete SITE.stagingTo;
+  try { assert.deepEqual(await send(), ['team@example.com']); } finally { SITE.stagingTo = kept; }
 });
 
 test('a token from another hostname, or no token, is refused and nothing is sent', async () => {

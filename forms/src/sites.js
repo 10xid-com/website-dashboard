@@ -7,6 +7,8 @@
 //             these goes to STAGING_TO instead, so a test on staging never
 //             reaches the client.
 //   to        the client's own address: the main email on the desk
+//   stagingTo optional: where a form sent from staging goes for this site,
+//             in place of STAGING_TO
 //   sitekey   the site's Turnstile widget (public). Its secret is the Worker
 //             secret TURNSTILE_SECRET_<KEY>, where <KEY> is the site's key in
 //             upper case: `npx wrangler secret put TURNSTILE_SECRET_AEROSPOT
@@ -23,6 +25,7 @@ export const SITES = {
     live: ['aerospot.ca', 'www.aerospot.ca'],
     staging: ['stage-site-production-8e21.up.railway.app'],
     to: ['info@aerospot.ca'],
+    stagingTo: ['ethan@10xid.com'],
     sitekey: '0x4AAAAAAF3svlHrMmUGnIcZ',
   },
   beconstructionltd: {

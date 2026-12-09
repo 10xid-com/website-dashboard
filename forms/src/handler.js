@@ -185,7 +185,9 @@ async function submit(request, env, key, { fetchImpl }) {
     return reply({ ok: false, message: 'The security check did not pass. Please try again.' }, 400, origin);
   }
 
-  const to = from.live ? site.to : String(env.STAGING_TO || '').split(/[\s,]+/).filter(Boolean);
+  const to = from.live ? site.to
+    : site.stagingTo && site.stagingTo.length ? site.stagingTo
+    : String(env.STAGING_TO || '').split(/[\s,]+/).filter(Boolean);
   if (!to.length) {
     console.error('forms: STAGING_TO is not set');
     return reply({ ok: false, message: FAILED }, 503, origin);

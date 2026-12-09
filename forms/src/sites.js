@@ -25,7 +25,7 @@ export const SITES = {
   aerospot: {
     name: 'Aerospot Airport Parking',
     live: ['aerospot.ca', 'www.aerospot.ca'],
-    staging: ['stage-site-production-8e21.up.railway.app'],
+    staging: ['stage-site-production-8e21.up.railway.app', 'stage.aerospot.ca'],
     to: ['info@aerospot.ca'],
     stagingTo: ['ethan@10xid.com'],
     admins: ['info@aerospot.ca', 'ethan@10xid.com'],

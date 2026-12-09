@@ -346,6 +346,17 @@ npx wrangler d1 execute client-forms --remote -c forms/wrangler.jsonc \
   --command "SELECT id, site, form, live, email, delivery, created_at FROM submissions ORDER BY id DESC LIMIT 20"
 ```
 
+### Bookings admin
+
+A site with an `admins` list in `forms/src/sites.js` gets a bookings admin. The page is in the site's own repo at `/admin/` (Aerospot: `src/pages/admin/index.astro`); the data and sign-in are here, in `forms/src/admin.js`, under `/admin/<site>/...`.
+
+- **Sign in:** staff enter their email and get a six-digit code (10 minutes, 5 tries). Sessions last 12 hours. Only SHA-256 of codes and tokens is stored. Taking someone off `admins` ends their session at once.
+- **Bookings:** live ones, or staging tests. Any answer can be edited or removed. A deleted booking is hidden, not erased: `deleted_at` and `deleted_by` are set, and the row stays.
+- **History:** every edit and delete goes in `submission_changes`, with the answers before and after.
+- **Prices:** for a form with a rule in `forms/src/pricing.js`, changing the dates or parking type works the price out again with the form's own rules. A price typed by hand is kept unless those answers change.
+
+The tables are in `forms/schema.sql`. A database made before the admin needs `forms/migrations/0001-admin.sql` once, then `schema.sql`.
+
 ## Backups and undo
 
 **Undoing one change:** the `history` table has the value every field held before each change, and every row that was removed. Look it up on the site's History, or in the Neon console's SQL editor:

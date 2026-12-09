@@ -14,6 +14,42 @@ CREATE TABLE IF NOT EXISTS submissions (
   delivery   TEXT NOT NULL,               -- pending, sent or failed
   resend_id  TEXT,
   error      TEXT,
-  created_at TEXT NOT NULL
+  created_at TEXT NOT NULL,
+  updated_at TEXT,                        -- last edit in the site's admin
+  updated_by TEXT,
+  deleted_at TEXT,                        -- deleted in the admin: hidden, still kept
+  deleted_by TEXT
 );
 CREATE INDEX IF NOT EXISTS submissions_site ON submissions (site, created_at);
+
+-- The bookings admin (src/admin.js). Codes and session tokens are stored as
+-- SHA-256 only.
+CREATE TABLE IF NOT EXISTS admin_codes (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  site       TEXT NOT NULL,
+  email      TEXT NOT NULL,
+  code_hash  TEXT NOT NULL,
+  tries      INTEGER NOT NULL DEFAULT 0,
+  expires_at TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS admin_codes_email ON admin_codes (site, email);
+CREATE TABLE IF NOT EXISTS admin_sessions (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  site       TEXT NOT NULL,
+  email      TEXT NOT NULL,
+  token_hash TEXT NOT NULL UNIQUE,
+  expires_at TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+-- Every edit and delete made in the admin: who, when, and the answers before and after.
+CREATE TABLE IF NOT EXISTS submission_changes (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  submission_id INTEGER NOT NULL,
+  action        TEXT NOT NULL,            -- edited or deleted
+  by_email      TEXT NOT NULL,
+  before_fields TEXT,
+  after_fields  TEXT,
+  created_at    TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS submission_changes_submission ON submission_changes (submission_id);

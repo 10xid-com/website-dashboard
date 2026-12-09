@@ -9,6 +9,8 @@
 //   to        the client's own address: the main email on the desk
 //   stagingTo optional: where a form sent from staging goes for this site,
 //             in place of STAGING_TO
+//   admins    optional: who may sign in to the site's bookings admin
+//             (admin.js), in lower case. A site without it has no admin.
 //   sitekey   the site's Turnstile widget (public). Its secret is the Worker
 //             secret TURNSTILE_SECRET_<KEY>, where <KEY> is the site's key in
 //             upper case: `npx wrangler secret put TURNSTILE_SECRET_AEROSPOT
@@ -26,6 +28,7 @@ export const SITES = {
     staging: ['stage-site-production-8e21.up.railway.app'],
     to: ['info@aerospot.ca'],
     stagingTo: ['ethan@10xid.com'],
+    admins: ['info@aerospot.ca', 'ethan@10xid.com'],
     sitekey: '0x4AAAAAAF3svlHrMmUGnIcZ',
   },
   beconstructionltd: {

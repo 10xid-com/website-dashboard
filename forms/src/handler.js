@@ -3,6 +3,7 @@
 //   GET  /embed.js?site=KEY   the script the site loads (client.js, with the
 //                             site's settings in it)
 //   POST /submit/KEY          one form, sent by that script
+//   /admin/KEY/...            the site's bookings admin (admin.js)
 //
 // A submission is accepted only from the site's own hostnames (sites.js),
 // with a Turnstile token issued on that same hostname. It is saved to D1
@@ -17,6 +18,7 @@
 // handler can be tested under plain Node with client.js read from disk.
 
 import { SITES, secretName } from './sites.js';
+import { admin } from './admin.js';
 
 export const DEFAULT_FROM_ADDRESS = 'noreply@brandingcentres.com';
 const RESEND = 'https://api.resend.com/emails';
@@ -245,6 +247,8 @@ export function createHandler(clientSource, { fetchImpl = (...a) => fetch(...a) 
     }
     const m = url.pathname.match(/^\/submit\/([a-z0-9-]+)\/?$/);
     if (m) return submit(request, env, m[1], { fetchImpl });
+    const a = url.pathname.match(/^\/admin\/([a-z0-9-]+)\/([a-z0-9/]+)$/);
+    if (a && SITES[a[1]] && (SITES[a[1]].admins || []).length) return admin(request, env, a[1], a[2], { fetchImpl });
     if (url.pathname === '/') return new Response('10XiD client forms.\n', { headers: { 'Content-Type': 'text/plain' } });
     return new Response('Not found.\n', { status: 404, headers: { 'Content-Type': 'text/plain' } });
   };

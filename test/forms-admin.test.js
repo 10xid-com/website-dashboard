@@ -177,6 +177,21 @@ test('removing an answer saves without it; a price typed by hand stays when the 
   assert.equal(out.booking.fields.find((f) => f.label === 'Total').value, '40.00');
 });
 
+test('a booking saved with no price lines gets them; one that cannot be priced is saved as it is', async () => {
+  const { db, call, signIn } = setup();
+  const bare = BOOKING.filter((f) => f.type !== 'calculated');
+  const id = seed(db, { fields: bare });
+  const noDates = seed(db, { fields: bare.filter((f) => !/date/i.test(f.label)) });
+  const token = await signIn();
+  const out = await (await call(`bookings/${id}`, { method: 'PATCH', token, body: { fields: bare } })).json();
+  assert.equal(out.repriced, true);
+  assert.deepEqual(out.booking.fields.slice(5, 7).map((f) => [f.label, f.value]), [['Total Cost', '71.25'], ['Total', '71.25']]);
+  const fields = bare.filter((f) => !/date/i.test(f.label)).map((f) => (f.label === 'First Name' ? { ...f, value: 'Mia' } : f));
+  const res = await call(`bookings/${noDates}`, { method: 'PATCH', token, body: { fields } });
+  assert.equal(res.status, 200);
+  assert.equal((await res.json()).repriced, false);
+});
+
 test('dates that cannot be priced are refused, and nothing changes', async () => {
   const { db, call, signIn } = setup();
   const id = seed(db);

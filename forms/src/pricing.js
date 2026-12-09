@@ -94,10 +94,13 @@ export function reprice(siteKey, form, before, after) {
   if (!rule) return { fields: after, repriced: false };
   const was = priceInputs(rule, before);
   const now = priceInputs(rule, after);
-  if (was.checkIn === now.checkIn && was.checkOut === now.checkOut && was.type === now.type) return { fields: after, repriced: false };
-  const q = quote(rule, after);
-  if (q.error) return { fields: after, repriced: false, error: q.error };
   const drop = allLabels(rule);
+  // Bookings sent before the forms script passed the price on have none: a
+  // save gives them one, if the answers can be priced.
+  const priced = after.some((f) => drop.has(f.label));
+  if (priced && was.checkIn === now.checkIn && was.checkOut === now.checkOut && was.type === now.type) return { fields: after, repriced: false };
+  const q = quote(rule, after);
+  if (q.error) return priced ? { fields: after, repriced: false, error: q.error } : { fields: after, repriced: false };
   const at = after.findIndex((f) => drop.has(f.label));
   const kept = after.filter((f) => !drop.has(f.label));
   const lines = [

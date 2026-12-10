@@ -160,7 +160,7 @@ async function list(env, key, url, origin) {
     `SELECT id, form, page, live, email, fields, delivery, created_at, updated_at, updated_by FROM submissions
      WHERE site = ? AND live = ? AND deleted_at IS NULL ORDER BY created_at DESC, id DESC LIMIT 500`,
   ).bind(key, live).all();
-  return reply({ ok: true, bookings: results.map((r) => booking(r, key)) }, 200, origin);
+  return reply({ ok: true, bookings: results.map((r) => booking(r, key)), blackouts: SITES[key].blackouts || [] }, 200, origin);
 }
 
 async function find(env, key, id) {

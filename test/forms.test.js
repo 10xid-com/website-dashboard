@@ -206,3 +206,21 @@ test('embed.js is the client script with the site’s settings, and parses', asy
   assert.equal((await handle(new Request('https://forms.10xid.com/embed.js?site=nope'), ENV())).status, 404);
   assert.equal(embed(CLIENT, 'nope', 'https://x'), null);
 });
+
+test('a booking that touches a blackout is refused before anything is checked, saved or sent', async () => {
+  const { fetchImpl, calls } = fakeFetch({ turnstile: { success: true, hostname: turnstileHost(LIVE) } });
+  const env = ENV();
+  const send = (a, b) => createHandler(CLIENT, { fetchImpl })(post(LIVE, { form: 'Booking', token: 'tok', fields: [
+    ...FIELDS, { label: 'Check in Date', value: a, type: 'text' }, { label: 'Check Out Date', value: b, type: 'text' },
+  ] }), env);
+  for (const [a, b] of [['2026-12-28', '2026-12-30'], ['2026-12-20', '2026-12-28'], ['2026-12-20', '2027-02-05'], ['2027-01-31', '2027-02-03']]) {
+    const res = await send(a, b);
+    assert.equal(res.status, 400, `${a} to ${b}`);
+    assert.match((await res.json()).message, /December 28, 2026 to January 31, 2027/);
+  }
+  assert.equal(calls.siteverify.length, 0);
+  assert.equal(calls.resend.length, 0);
+  assert.equal(env.DB.runs.length, 0);
+  // Outside it, both just before and just after, the booking goes through.
+  for (const [a, b] of [['2026-12-20', '2026-12-27'], ['2027-02-01', '2027-02-05']]) assert.equal((await send(a, b)).status, 200, `${a} to ${b}`);
+});

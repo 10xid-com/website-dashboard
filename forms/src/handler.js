@@ -19,6 +19,7 @@
 
 import { SITES, secretName } from './sites.js';
 import { admin } from './admin.js';
+import { blackoutFor, blackoutMessage } from './blackout.js';
 
 export const DEFAULT_FROM_ADDRESS = 'noreply@brandingcentres.com';
 const RESEND = 'https://api.resend.com/emails';
@@ -177,6 +178,9 @@ async function submit(request, env, key, { fetchImpl }) {
   // if it worked, so the bot learns nothing.
   if (sub.hp) return reply({ ok: true, message: SENT }, 200, origin);
   if (!sub.fields.length) return reply({ ok: false, message: 'Please fill in the form first.' }, 400, origin);
+  // Checked before Turnstile and before anything is saved or sent.
+  const closed = blackoutFor(site.blackouts, sub.fields);
+  if (closed) return reply({ ok: false, message: blackoutMessage(closed) }, 400, origin);
 
   const secret = env[secretName(key)];
   if (!secret || !env.RESEND_API_KEY) {

@@ -129,6 +129,7 @@ test('the list shows this site’s live bookings, staging behind env=staging, ne
   const a = await (await call('bookings', { token })).json();
   assert.deepEqual(a.bookings.map((b) => b.id), [live]);
   assert.equal(a.bookings[0].fields[1].value, '2027-01-10');
+  assert.deepEqual(a.blackouts, SITES.aerospot.blackouts);
   const b = await (await call('bookings?env=staging', { token })).json();
   assert.deepEqual(b.bookings.map((x) => x.id), [staging]);
 });

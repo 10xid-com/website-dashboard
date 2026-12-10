@@ -9,6 +9,9 @@
 //   to        the client's own address: the main email on the desk
 //   stagingTo optional: where a form sent from staging goes for this site,
 //             in place of STAGING_TO
+//   blackouts optional: periods the site takes no bookings for, as
+//             [{ from: 'YYYY-MM-DD', to: 'YYYY-MM-DD' }], both days included
+//             (blackout.js). The site's booking form must block the same dates.
 //   admins    optional: who may sign in to the site's bookings admin
 //             (admin.js), in lower case. A site without it has no admin.
 //   sitekey   the site's Turnstile widget (public). Its secret is the Worker
@@ -29,6 +32,8 @@ export const SITES = {
     to: ['info@aerospot.ca'],
     stagingTo: ['ethan@10xid.com'],
     admins: ['info@aerospot.ca', 'ethan@10xid.com'],
+    // Also in the aerospot repo: src/layouts/Clone.astro, BLACKOUTS.
+    blackouts: [{ from: '2026-12-28', to: '2027-01-31' }],
     sitekey: '0x4AAAAAAF3svlHrMmUGnIcZ',
   },
   beconstructionltd: {

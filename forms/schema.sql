@@ -60,6 +60,7 @@ CREATE TABLE IF NOT EXISTS site_blackouts (
   site       TEXT NOT NULL,
   from_date  TEXT NOT NULL,               -- YYYY-MM-DD
   to_date    TEXT NOT NULL,               -- YYYY-MM-DD
+  note       TEXT,                        -- an optional line for customers, shown under the notice
   created_by TEXT,
   created_at TEXT NOT NULL
 );

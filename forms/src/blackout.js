@@ -36,15 +36,16 @@ export const blackoutMessage = (p) =>
   `We are not taking bookings from ${longDate(p.from)} to ${longDate(p.to)}. Please choose dates outside that period.`;
 
 // The site's blackout periods that have not ended, earliest first:
-// [{ id, from, to }]. An empty list if the database cannot be read.
+// [{ id, from, to, note }]. `note` is an optional line for customers that the
+// booking form shows under the notice. An empty list if the database cannot be read.
 export async function blackoutsOf(db, key) {
   if (!db) return [];
   try {
     const today = new Date().toISOString().slice(0, 10);
     const { results } = await db.prepare(
-      'SELECT id, from_date, to_date FROM site_blackouts WHERE site = ? AND to_date >= ? ORDER BY from_date, id',
+      'SELECT id, from_date, to_date, note FROM site_blackouts WHERE site = ? AND to_date >= ? ORDER BY from_date, id',
     ).bind(key, today).all();
-    return results.map((r) => ({ id: r.id, from: r.from_date, to: r.to_date }));
+    return results.map((r) => ({ id: r.id, from: r.from_date, to: r.to_date, note: r.note || '' }));
   } catch (err) {
     console.error('forms: could not read blackouts', err);
     return [];
@@ -58,11 +59,12 @@ const isDay = (v) => {
   return t.getUTCMonth() === m - 1 && t.getUTCDate() === d;
 };
 
-// A period as staff typed it → { from, to } or { error }.
+// A period as staff typed it → { from, to, note } or { error }.
 export function readPeriod(body) {
   const from = String((body && body.from) || '').trim();
   const to = String((body && body.to) || '').trim() || from;
   if (!isDay(from) || !isDay(to)) return { error: 'Enter the dates as 2027-01-10.' };
   if (to < from) return { error: 'The last day is before the first day.' };
-  return { from, to };
+  const note = String((body && body.note) || '').replace(/\s+/g, ' ').trim().slice(0, 300);
+  return { from, to, note };
 }

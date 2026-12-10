@@ -11,7 +11,7 @@
 //   PATCH  /admin/KEY/bookings/ID   { fields }       edit; repriced (pricing.js)
 //   DELETE /admin/KEY/bookings/ID                    hide it; it stays recorded
 //   GET    /admin/KEY/blackouts                      dates closed to bookings
-//   POST   /admin/KEY/blackouts        { from, to }  close more dates
+//   POST   /admin/KEY/blackouts  { from, to, note }  close more dates; note: a line for customers
 //   DELETE /admin/KEY/blackouts/ID                   open them again
 //
 // Who may sign in is the site's `admins` list in sites.js. A request is
@@ -273,8 +273,8 @@ export async function admin(request, env, key, rest, { fetchImpl }) {
   if (rest === 'blackouts' && request.method === 'POST') {
     const period = readPeriod(await readJson(request));
     if (period.error) return reply({ ok: false, message: period.error }, 400, origin);
-    await env.DB.prepare('INSERT INTO site_blackouts (site, from_date, to_date, created_by, created_at) VALUES (?, ?, ?, ?, ?)')
-      .bind(key, period.from, period.to, who.email, now()).run();
+    await env.DB.prepare('INSERT INTO site_blackouts (site, from_date, to_date, note, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?)')
+      .bind(key, period.from, period.to, period.note || null, who.email, now()).run();
     return reply({ ok: true, blackouts: await blackoutsOf(env.DB, key) }, 200, origin);
   }
   const bd = /^blackouts\/(\d{1,12})$/.exec(rest);

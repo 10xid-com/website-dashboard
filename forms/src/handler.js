@@ -255,7 +255,7 @@ export function createHandler(clientSource, { fetchImpl = (...a) => fetch(...a) 
     // are shown on the form anyway.
     const bo = url.pathname.match(/^\/blackouts\/([a-z0-9-]+)$/);
     if (bo && SITES[bo[1]] && request.method === 'GET') {
-      const list = (await blackoutsOf(env.DB, bo[1])).map((p) => ({ from: p.from, to: p.to }));
+      const list = (await blackoutsOf(env.DB, bo[1])).map((p) => ({ from: p.from, to: p.to, note: p.note }));
       return new Response(JSON.stringify({ blackouts: list }), { headers: {
         'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=60', 'Access-Control-Allow-Origin': '*',
       } });

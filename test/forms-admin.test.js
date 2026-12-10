@@ -323,3 +323,23 @@ test('staff add and remove blackout dates; the booking form and the service foll
   // Without a session nothing changes.
   assert.equal((await call('blackouts', { method: 'POST', body: { from: '2027-04-01' } })).status, 401);
 });
+
+test('the list pages through bookings and searches every answer, wildcards taken literally', async () => {
+  const { db, call, signIn } = setup();
+  const ids = [];
+  for (let i = 0; i < 5; i++) ids.push(seed(db, { fields: BOOKING.map((f) => (f.label === 'Plate Number' ? { ...f, value: `PLATE ${i}` } : f)) }));
+  seed(db, { fields: [{ label: 'First Name', value: '50% off_sale', type: 'text' }] });
+  const token = await signIn();
+  const p1 = await (await call('bookings?limit=2', { token })).json();
+  assert.equal(p1.total, 6);
+  assert.equal(p1.bookings.length, 2);
+  const p3 = await (await call('bookings?limit=2&offset=4', { token })).json();
+  assert.equal(p3.bookings.length, 2);
+  assert.equal(new Set([...p1.bookings, ...p3.bookings].map((b) => b.id)).size, 4);
+  const plate = await (await call(`bookings?q=${encodeURIComponent('plate 3')}`, { token })).json();
+  assert.deepEqual(plate.bookings.map((b) => b.id), [ids[3]]);
+  assert.equal((await (await call(`bookings?q=${ids[1]}`, { token })).json()).bookings[0].id, ids[1]);
+  // % and _ are searched as characters, not wildcards.
+  assert.equal((await (await call(`bookings?q=${encodeURIComponent('50%')}`, { token })).json()).total, 1);
+  assert.equal((await (await call(`bookings?q=${encodeURIComponent('5_%')}`, { token })).json()).total, 0);
+});

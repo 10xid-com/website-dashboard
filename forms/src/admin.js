@@ -6,7 +6,7 @@
 //   POST   /admin/KEY/verify        { email, code }  → { token, email, expires }
 //   GET    /admin/KEY/session                         who is signed in
 //   POST   /admin/KEY/logout
-//   GET    /admin/KEY/bookings?env=live|staging      the site's submissions
+//   GET    /admin/KEY/bookings?env=live|staging&q=&offset=   the site's submissions, a page at a time
 //   GET    /admin/KEY/bookings/ID                    one, with its changes
 //   PATCH  /admin/KEY/bookings/ID   { fields }       edit; repriced (pricing.js)
 //   DELETE /admin/KEY/bookings/ID                    hide it; it stays recorded
@@ -158,13 +158,31 @@ async function session(request, env, key, site) {
   return row;
 }
 
+// A page of the site's bookings, newest first. `q` searches every answer (and
+// the booking number); `offset` pages through. → { bookings, total, offset }
 async function list(env, key, url, origin) {
   const live = url.searchParams.get('env') === 'staging' ? 0 : 1;
+  const q = (url.searchParams.get('q') || '').trim().slice(0, 100);
+  const offset = Math.max(0, Math.min(1000000, parseInt(url.searchParams.get('offset'), 10) || 0));
+  const limit = Math.max(1, Math.min(200, parseInt(url.searchParams.get('limit'), 10) || 100));
+  let where = 'site = ? AND live = ? AND deleted_at IS NULL';
+  const args = [key, live];
+  // A booking number typed into the search comes first, ahead of answers that contain its digits.
+  const exact = /^\d{1,12}$/.test(q) ? Number(q) : -1;
+  if (q) {
+    // LIKE with the wildcards in the search text taken literally.
+    where += " AND (fields LIKE ? ESCAPE '\\' OR id = ?)";
+    args.push(`%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`, exact);
+  }
   const { results } = await env.DB.prepare(
     `SELECT id, form, page, live, email, fields, delivery, created_at, updated_at, updated_by FROM submissions
-     WHERE site = ? AND live = ? AND deleted_at IS NULL ORDER BY created_at DESC, id DESC LIMIT 500`,
-  ).bind(key, live).all();
-  return reply({ ok: true, bookings: results.map((r) => booking(r, key)), blackouts: await blackoutsOf(env.DB, key) }, 200, origin);
+     WHERE ${where} ORDER BY id = ? DESC, created_at DESC, id DESC LIMIT ? OFFSET ?`,
+  ).bind(...args, exact, limit, offset).all();
+  const count = await env.DB.prepare(`SELECT COUNT(*) AS n FROM submissions WHERE ${where}`).bind(...args).first();
+  return reply({
+    ok: true, bookings: results.map((r) => booking(r, key)), total: count ? count.n : results.length, offset,
+    blackouts: await blackoutsOf(env.DB, key),
+  }, 200, origin);
 }
 
 async function find(env, key, id) {

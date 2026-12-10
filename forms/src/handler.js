@@ -19,7 +19,7 @@
 
 import { SITES, secretName } from './sites.js';
 import { admin } from './admin.js';
-import { blackoutFor, blackoutMessage } from './blackout.js';
+import { blackoutFor, blackoutMessage, blackoutsOf } from './blackout.js';
 
 export const DEFAULT_FROM_ADDRESS = 'noreply@brandingcentres.com';
 const RESEND = 'https://api.resend.com/emails';
@@ -179,7 +179,7 @@ async function submit(request, env, key, { fetchImpl }) {
   if (sub.hp) return reply({ ok: true, message: SENT }, 200, origin);
   if (!sub.fields.length) return reply({ ok: false, message: 'Please fill in the form first.' }, 400, origin);
   // Checked before Turnstile and before anything is saved or sent.
-  const closed = blackoutFor(site.blackouts, sub.fields);
+  const closed = blackoutFor(await blackoutsOf(env.DB, key), sub.fields);
   if (closed) return reply({ ok: false, message: blackoutMessage(closed) }, 400, origin);
 
   const secret = env[secretName(key)];
@@ -251,6 +251,15 @@ export function createHandler(clientSource, { fetchImpl = (...a) => fetch(...a) 
     }
     const m = url.pathname.match(/^\/submit\/([a-z0-9-]+)\/?$/);
     if (m) return submit(request, env, m[1], { fetchImpl });
+    // The site's blackout dates, for its booking form's calendar. Public: they
+    // are shown on the form anyway.
+    const bo = url.pathname.match(/^\/blackouts\/([a-z0-9-]+)$/);
+    if (bo && SITES[bo[1]] && request.method === 'GET') {
+      const list = (await blackoutsOf(env.DB, bo[1])).map((p) => ({ from: p.from, to: p.to }));
+      return new Response(JSON.stringify({ blackouts: list }), { headers: {
+        'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=60', 'Access-Control-Allow-Origin': '*',
+      } });
+    }
     const a = url.pathname.match(/^\/admin\/([a-z0-9-]+)\/([a-z0-9/]+)$/);
     if (a && SITES[a[1]] && (SITES[a[1]].admins || []).length) return admin(request, env, a[1], a[2], { fetchImpl });
     if (url.pathname === '/') return new Response('10XiD client forms.\n', { headers: { 'Content-Type': 'text/plain' } });

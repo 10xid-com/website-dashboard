@@ -55,6 +55,7 @@ function seed(db, { site = 'aerospot', live = 1, form = FORM13, fields = BOOKING
 
 function setup() {
   const db = d1();
+  db.raw.exec("INSERT INTO site_blackouts (site, from_date, to_date, created_at) VALUES ('aerospot', '2026-12-28', '2027-01-31', 'x'), ('hazelgreen', '2026-12-01', '2026-12-31', 'x')");
   const { fetchImpl, sent } = fakeFetch();
   const handle = createHandler(CLIENT, { fetchImpl });
   const env = { DB: db, RESEND_API_KEY: 're_test', FROM_ADDRESS: 'noreply@brandingcentres.com' };
@@ -129,7 +130,7 @@ test('the list shows this site’s live bookings, staging behind env=staging, ne
   const a = await (await call('bookings', { token })).json();
   assert.deepEqual(a.bookings.map((b) => b.id), [live]);
   assert.equal(a.bookings[0].fields[1].value, '2027-01-10');
-  assert.deepEqual(a.blackouts, SITES.aerospot.blackouts);
+  assert.deepEqual(a.blackouts, [{ id: 1, from: '2026-12-28', to: '2027-01-31' }]);
   const b = await (await call('bookings?env=staging', { token })).json();
   assert.deepEqual(b.bookings.map((x) => x.id), [staging]);
 });
@@ -296,4 +297,29 @@ test('the price rules match the old site’s calculator', () => {
   assert.equal(quote(r['Calculate Self Parking'], f('', '2027-01-10', '2027-01-14')).total, '56.00');
   assert.equal(quote(r['Calculate Valet Parking'], f('', '2027-01-10', '2027-01-14')).total, '31.50');
   assert.equal(reprice('hazelgreen', 'Contact', BOOKING, []).repriced, false);
+});
+
+test('staff add and remove blackout dates; the booking form and the service follow them', async () => {
+  const { db, call, signIn } = setup();
+  const handle = createHandler(CLIENT, fakeFetch());
+  const env = { DB: db };
+  const pub = async () => (await (await handle(new Request('https://forms.10xid.com/blackouts/aerospot'), env)).json()).blackouts;
+  assert.deepEqual(await pub(), [{ from: '2026-12-28', to: '2027-01-31' }]);
+  const token = await signIn();
+  assert.equal((await call('blackouts', { method: 'POST', token, body: { from: '2027-03-10', to: '2027-03-01' } })).status, 400);
+  assert.equal((await call('blackouts', { method: 'POST', token, body: { from: '2027-02-30' } })).status, 400);
+  const added = await (await call('blackouts', { method: 'POST', token, body: { from: '2027-03-01', to: '2027-03-10' } })).json();
+  assert.deepEqual(added.blackouts.map((p) => [p.from, p.to]), [['2026-12-28', '2027-01-31'], ['2027-03-01', '2027-03-10']]);
+  assert.deepEqual((await pub()).length, 2);
+  // Removing the first one opens those dates again, here and for the booking form.
+  const first = added.blackouts[0].id;
+  const left = await (await call(`blackouts/${first}`, { method: 'DELETE', token })).json();
+  assert.deepEqual(left.blackouts.map((p) => p.from), ['2027-03-01']);
+  assert.deepEqual(await pub(), [{ from: '2027-03-01', to: '2027-03-10' }]);
+  // Another site's blackout cannot be removed from here, and is never listed.
+  const other = db.raw.prepare("SELECT id FROM site_blackouts WHERE site = 'hazelgreen'").get().id;
+  await call(`blackouts/${other}`, { method: 'DELETE', token });
+  assert.equal(db.raw.prepare('SELECT COUNT(*) AS n FROM site_blackouts WHERE id = ?').get(other).n, 1);
+  // Without a session nothing changes.
+  assert.equal((await call('blackouts', { method: 'POST', body: { from: '2027-04-01' } })).status, 401);
 });

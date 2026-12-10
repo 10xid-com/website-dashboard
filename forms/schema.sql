@@ -53,3 +53,14 @@ CREATE TABLE IF NOT EXISTS submission_changes (
   created_at    TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS submission_changes_submission ON submission_changes (submission_id);
+
+-- Dates a site takes no bookings for, both days included; set in the admin (src/blackout.js).
+CREATE TABLE IF NOT EXISTS site_blackouts (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  site       TEXT NOT NULL,
+  from_date  TEXT NOT NULL,               -- YYYY-MM-DD
+  to_date    TEXT NOT NULL,               -- YYYY-MM-DD
+  created_by TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS site_blackouts_site ON site_blackouts (site, to_date);

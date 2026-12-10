@@ -1,4 +1,5 @@
-// Blackout periods: dates a site takes no bookings for (sites.js, `blackouts`).
+// Blackout periods: dates a site takes no bookings for. They are kept in the
+// site_blackouts table and set by staff in the site's bookings admin.
 // A booking is refused if any day of the stay, check-in to check-out with
 // both days counted, falls inside one. The site's booking form blocks the same
 // dates in its calendar; this is the check that cannot be got around.
@@ -33,3 +34,35 @@ export const longDate = (d) => {
 
 export const blackoutMessage = (p) =>
   `We are not taking bookings from ${longDate(p.from)} to ${longDate(p.to)}. Please choose dates outside that period.`;
+
+// The site's blackout periods that have not ended, earliest first:
+// [{ id, from, to }]. An empty list if the database cannot be read.
+export async function blackoutsOf(db, key) {
+  if (!db) return [];
+  try {
+    const today = new Date().toISOString().slice(0, 10);
+    const { results } = await db.prepare(
+      'SELECT id, from_date, to_date FROM site_blackouts WHERE site = ? AND to_date >= ? ORDER BY from_date, id',
+    ).bind(key, today).all();
+    return results.map((r) => ({ id: r.id, from: r.from_date, to: r.to_date }));
+  } catch (err) {
+    console.error('forms: could not read blackouts', err);
+    return [];
+  }
+}
+
+const isDay = (v) => {
+  if (!DAY.test(v)) return false;
+  const [y, m, d] = v.split('-').map(Number);
+  const t = new Date(Date.UTC(y, m - 1, d));
+  return t.getUTCMonth() === m - 1 && t.getUTCDate() === d;
+};
+
+// A period as staff typed it → { from, to } or { error }.
+export function readPeriod(body) {
+  const from = String((body && body.from) || '').trim();
+  const to = String((body && body.to) || '').trim() || from;
+  if (!isDay(from) || !isDay(to)) return { error: 'Enter the dates as 2027-01-10.' };
+  if (to < from) return { error: 'The last day is before the first day.' };
+  return { from, to };
+}

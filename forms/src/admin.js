@@ -10,6 +10,9 @@
 //   GET    /admin/KEY/bookings/ID                    one, with its changes
 //   PATCH  /admin/KEY/bookings/ID   { fields }       edit; repriced (pricing.js)
 //   DELETE /admin/KEY/bookings/ID                    hide it; it stays recorded
+//   GET    /admin/KEY/blackouts                      dates closed to bookings
+//   POST   /admin/KEY/blackouts        { from, to }  close more dates
+//   DELETE /admin/KEY/blackouts/ID                   open them again
 //
 // Who may sign in is the site's `admins` list in sites.js. A request is
 // answered only for the site's own origins, and everything but login and
@@ -18,6 +21,7 @@
 
 import { SITES } from './sites.js';
 import { reprice, priceOf } from './pricing.js';
+import { blackoutsOf, readPeriod } from './blackout.js';
 import { originOf } from './handler.js';
 
 const RESEND = 'https://api.resend.com/emails';
@@ -160,7 +164,7 @@ async function list(env, key, url, origin) {
     `SELECT id, form, page, live, email, fields, delivery, created_at, updated_at, updated_by FROM submissions
      WHERE site = ? AND live = ? AND deleted_at IS NULL ORDER BY created_at DESC, id DESC LIMIT 500`,
   ).bind(key, live).all();
-  return reply({ ok: true, bookings: results.map((r) => booking(r, key)), blackouts: SITES[key].blackouts || [] }, 200, origin);
+  return reply({ ok: true, bookings: results.map((r) => booking(r, key)), blackouts: await blackoutsOf(env.DB, key) }, 200, origin);
 }
 
 async function find(env, key, id) {
@@ -247,6 +251,19 @@ export async function admin(request, env, key, rest, { fetchImpl }) {
     return reply({ ok: true }, 200, origin);
   }
   if (rest === 'bookings' && request.method === 'GET') return list(env, key, new URL(request.url), origin);
+  if (rest === 'blackouts' && request.method === 'GET') return reply({ ok: true, blackouts: await blackoutsOf(env.DB, key) }, 200, origin);
+  if (rest === 'blackouts' && request.method === 'POST') {
+    const period = readPeriod(await readJson(request));
+    if (period.error) return reply({ ok: false, message: period.error }, 400, origin);
+    await env.DB.prepare('INSERT INTO site_blackouts (site, from_date, to_date, created_by, created_at) VALUES (?, ?, ?, ?, ?)')
+      .bind(key, period.from, period.to, who.email, now()).run();
+    return reply({ ok: true, blackouts: await blackoutsOf(env.DB, key) }, 200, origin);
+  }
+  const bd = /^blackouts\/(\d{1,12})$/.exec(rest);
+  if (bd && request.method === 'DELETE') {
+    await env.DB.prepare('DELETE FROM site_blackouts WHERE id = ? AND site = ?').bind(Number(bd[1]), key).run();
+    return reply({ ok: true, blackouts: await blackoutsOf(env.DB, key) }, 200, origin);
+  }
   const m = /^bookings\/(\d{1,12})$/.exec(rest);
   if (m && ['GET', 'PATCH', 'DELETE'].includes(request.method)) return one(request, env, key, Number(m[1]), who, origin);
   return reply({ ok: false, message: 'Not found.' }, 404, origin);

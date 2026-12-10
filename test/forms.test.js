@@ -209,7 +209,13 @@ test('embed.js is the client script with the site’s settings, and parses', asy
 
 test('a booking that touches a blackout is refused before anything is checked, saved or sent', async () => {
   const { fetchImpl, calls } = fakeFetch({ turnstile: { success: true, hostname: turnstileHost(LIVE) } });
-  const env = ENV();
+  // A database that holds one blackout and records every write.
+  const runs = [];
+  const db = { runs, prepare: (sql) => ({ bind: (...args) => ({
+    all: async () => ({ results: /site_blackouts/.test(sql) ? [{ id: 1, from_date: '2026-12-28', to_date: '2027-01-31' }] : [] }),
+    run: async () => { runs.push({ sql, args }); return { meta: { last_row_id: 7 } }; },
+  }) }) };
+  const env = ENV({ DB: db });
   const send = (a, b) => createHandler(CLIENT, { fetchImpl })(post(LIVE, { form: 'Booking', token: 'tok', fields: [
     ...FIELDS, { label: 'Check in Date', value: a, type: 'text' }, { label: 'Check Out Date', value: b, type: 'text' },
   ] }), env);

@@ -26,7 +26,7 @@ export const SITES = {
     name: 'Aerospot Airport Parking',
     live: ['aerospot.ca', 'www.aerospot.ca'],
     staging: ['stage.aerospot.ca'],
-    to: ['info@aerospot.ca'],
+    to: ['aeroparks18@gmail.com'],
     stagingTo: ['ethan@10xid.com'],
     admins: ['info@aerospot.ca', 'ethan@10xid.com'],
     sitekey: '0x4AAAAAAF3svlHrMmUGnIcZ',

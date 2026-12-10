@@ -89,7 +89,7 @@ test('the email comes from the shared domain, replies go to the visitor, and the
   const mail = buildEmail(SITE, { form: 'Booking', page: 'https://aerospot.ca/booking/', fields: FIELDS },
     { live: true, to: SITE.to });
   assert.equal(mail.from, 'Aerospot Airport Parking website <noreply@brandingcentres.com>');
-  assert.deepEqual(mail.to, ['info@aerospot.ca']);
+  assert.deepEqual(mail.to, SITE.to);
   assert.equal(mail.reply_to, 'mira@example.com');
   assert.equal(mail.subject, 'Aerospot Airport Parking website: Booking from Mira');
   assert.ok(mail.text.includes('Message:\nTwo cars on <Friday>'));
@@ -100,7 +100,7 @@ test('the email comes from the shared domain, replies go to the visitor, and the
 test('a staging email says so, and says where the live one would go', () => {
   const mail = buildEmail(SITE, { form: 'Booking', page: '', fields: FIELDS }, { live: false, to: ['team@example.com'] });
   assert.match(mail.subject, /^\[Staging\] /);
-  assert.ok(mail.text.includes('On the live site this goes to info@aerospot.ca'));
+  assert.ok(mail.text.includes(`On the live site this goes to ${SITE.to.join(', ')}`));
 });
 
 test('a live submission is checked with Turnstile, saved, and sent to the client', async () => {
@@ -112,7 +112,7 @@ test('a live submission is checked with Turnstile, saved, and sent to the client
   assert.deepEqual(await res.json(), { ok: true, message: 'Thank you. Your message has been sent.' });
   assert.deepEqual(calls.siteverify, [{ secret: 'ts_secret', response: 'tok', remoteip: '203.0.113.9' }]);
   assert.equal(calls.resend.length, 1);
-  assert.deepEqual(calls.resend[0].body.to, ['info@aerospot.ca']);
+  assert.deepEqual(calls.resend[0].body.to, SITE.to);
   assert.equal(calls.resend[0].headers.Authorization, 'Bearer re_test');
   assert.match(env.DB.runs[0].sql, /INSERT INTO submissions/);
   assert.deepEqual(env.DB.runs[1].args, ['sent', 'em_1', null, 7]);
